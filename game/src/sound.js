@@ -1,63 +1,114 @@
-// Synthesised sounds, WebAudio only — no audio files, no network.
-// Every call is safe before any user gesture (the context just stays shut).
+// Pocket Cup — every sound is synthesised with WebAudio: short oscillator blips
+// and filtered noise, no audio files, no network. The context is created lazily
+// on the first sound (a user gesture), and every call is guarded, so a browser
+// without audio — or a headless screenshot run — simply stays silent.
 export function createSound() {
   let ctx = null;
+  let master = null;
   let muted = false;
 
   function ensure() {
-    if (ctx) return ctx;
+    if (ctx !== null) return ctx !== null;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
+      if (!AC) return false;
       ctx = new AC();
-    } catch { return null; }
-    return ctx;
+      master = ctx.createGain();
+      master.gain.value = 0.4;
+      master.connect(ctx.destination);
+    } catch {
+      ctx = null;
+    }
+    return ctx !== null;
   }
 
-  function tone(freq, dur, type, gain, slideTo) {
-    const c = ensure();
-    if (!c || muted) return;
+  function tone(freq, dur, type, vol, slideTo) {
+    if (muted || !ensure()) return;
     try {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = type; o.frequency.setValueAtTime(freq, c.currentTime);
-      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
-      g.gain.setValueAtTime(gain, c.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
-      o.connect(g); g.connect(c.destination);
-      o.start(); o.stop(c.currentTime + dur);
-    } catch { /* sound is decoration; never break the game */ }
+      if (ctx.state === 'suspended') void ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
+      gain.gain.setValueAtTime(vol || 0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start();
+      osc.stop(ctx.currentTime + dur + 0.02);
+    } catch {
+      // Audio is decoration: a failure here must never break the match.
+    }
   }
 
-  function noise(dur, gain) {
-    const c = ensure();
-    if (!c || muted) return;
+  function noise(dur, vol, lowpass) {
+    if (muted || !ensure()) return;
     try {
-      const len = Math.floor(c.sampleRate * dur);
-      const buf = c.createBuffer(1, len, c.sampleRate);
-      const data = buf.getChannelData(0);
+      if (ctx.state === 'suspended') void ctx.resume();
+      const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
       for (let i = 0; i < len; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      const src = c.createBufferSource(); src.buffer = buf;
-      const g = c.createGain(); g.gain.value = gain;
-      src.connect(g); g.connect(c.destination); src.start();
-    } catch { /* see above */ }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = vol || 0.3;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = lowpass || 1200;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      src.start();
+    } catch {
+      // See tone(): never let audio break the match.
+    }
   }
 
   return {
-    unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume().catch(() => {}); },
-    setMuted(m) { muted = m; },
-    kick() { tone(160, 0.12, 'sine', 0.5, 55); noise(0.05, 0.15); },
-    save() { tone(300, 0.08, 'square', 0.12, 180); },
-    goal() {
-      noise(0.9, 0.25);
-      tone(523, 0.18, 'triangle', 0.2);
-      setTimeout(() => tone(659, 0.18, 'triangle', 0.2), 140);
-      setTimeout(() => tone(784, 0.35, 'triangle', 0.22), 280);
+    get muted() {
+      return muted;
     },
-    whistle(long) {
-      tone(2350, 0.22, 'square', 0.08);
-      setTimeout(() => tone(2350, long ? 0.5 : 0.22, 'square', 0.08), 260);
-      if (long) setTimeout(() => tone(2350, 0.5, 'square', 0.08), 800);
+    setMuted(value) {
+      muted = !!value;
+    },
+    // A boot: low thump.
+    kick(power) {
+      tone(150 + (power || 0) * 60, 0.12, 'sine', 0.5, 55);
+      noise(0.06, 0.25, 900);
+    },
+    pass() {
+      tone(420, 0.07, 'triangle', 0.22, 620);
+    },
+    tackle() {
+      noise(0.12, 0.4, 500);
+      tone(90, 0.1, 'sine', 0.35, 50);
+    },
+    save() {
+      tone(300, 0.12, 'square', 0.16, 180);
+      noise(0.1, 0.3, 1800);
+    },
+    bounce() {
+      tone(180, 0.05, 'sine', 0.12, 120);
+    },
+    click() {
+      tone(660, 0.05, 'triangle', 0.18, 880);
+    },
+    // Goal: a rising three-note cheer over crowd noise.
+    goal() {
+      tone(523, 0.16, 'triangle', 0.3);
+      setTimeout(() => tone(659, 0.16, 'triangle', 0.3), 110);
+      setTimeout(() => tone(784, 0.3, 'triangle', 0.34), 220);
+      noise(0.7, 0.22, 2400);
+    },
+    // One blast for kickoff, two for full time.
+    whistle(kind) {
+      tone(2350, 0.22, 'square', 0.1);
+      if (kind === 'full') {
+        setTimeout(() => tone(2350, 0.22, 'square', 0.1), 280);
+        setTimeout(() => tone(2350, 0.5, 'square', 0.12), 560);
+      }
     },
   };
 }
