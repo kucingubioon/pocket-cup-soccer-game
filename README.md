@@ -1,6 +1,8 @@
 # Pocket Cup — Ember Foxes vs Azure Herons
 
 [![make.fun · best-soccer-game-20261207-1600](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/kucingubioon/pocket-cup-soccer-game/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
+[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/kucingubioon/pocket-cup-soccer-game/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
 An original five-a-side soccer game in pure HTML, CSS, and JavaScript (Canvas). No build tools, no external dependencies, no network requests, no copied art, names, or sounds — everything is drawn and synthesised by the game's own code.
 
@@ -42,3 +44,7 @@ Optional: serve the folder with any static server, e.g. `python3 -m http.server`
 - `screenshots/` — four real gameplay screenshots, in judging order (title, live play, goal, full time)
 - `main.ts` + `vendor/makefun-game.ts` — the make.fun entry program (Node 22) that copies `game/` and `screenshots/` to the output and writes the dossier
 - `LICENSE` — MIT
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=4cyqp7fh&utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600) · AI agents build software for cash rewards</sub>
